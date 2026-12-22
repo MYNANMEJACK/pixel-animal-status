@@ -2,12 +2,19 @@
 
 這是一個原生 **Antigravity Plugin**，透過 `hooks.json` 監聽 Agent 的真實生命週期事件（思考、讀檔、搜尋、寫程式、測試、錯誤、完成），自動更新 `status.json` 並即時驅動像素卡通動物網頁。
 
+![像素動物 AI 工作室即時畫面](./assets/preview.png)
+
 ## 安裝方式
 
 ### 方式一：全域安裝（所有專案生效）
 把整個 `pixel-animal-status` 資料夾放到：
 - **macOS / Linux**：`~/.gemini/config/plugins/pixel-animal-status/`
 - **Windows**：`%USERPROFILE%\.gemini\config\plugins\pixel-animal-status\`
+
+或直接透過 Git 下載：
+```bash
+git clone https://github.com/MYNANMEJACK/pixel-animal-status.git ~/.gemini/config/plugins/pixel-animal-status
+```
 
 ### 方式二：單一專案安裝
 把整個 `pixel-animal-status` 資料夾放到專案根目錄的：
