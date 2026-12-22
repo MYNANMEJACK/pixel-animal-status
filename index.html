@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>像素動物 AI 工作室 — 即時工作狀態看板</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23241b17'/%3E%3Crect x='3' y='3' width='3' height='3' fill='%23e08b3e'/%3E%3Crect x='10' y='3' width='3' height='3' fill='%23e08b3e'/%3E%3Crect x='3' y='5' width='10' height='7' rx='1' fill='%23e08b3e'/%3E%3Crect x='4' y='7' width='8' height='4' fill='%23f9e3bd'/%3E%3Crect x='5' y='8' width='2' height='2' fill='%232b1b12'/%3E%3Crect x='9' y='8' width='2' height='2' fill='%232b1b12'/%3E%3Crect x='7' y='9' width='2' height='1' fill='%232b1b12'/%3E%3C/svg%3E" />
+  <meta name="description" content="可愛的像素卡通動物辦公室網頁，用柴犬、橘貓、小兔、企鵝、水豚與狐狸即時顯示 AI 助手的工作狀態。" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .pixel-canvas {
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .status-btn {
+      transition: transform 120ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    }
+    .status-btn:hover {
+      transform: translateY(-1px);
+    }
+    .status-btn:active {
+      transform: translateY(1px);
+    }
+    @keyframes gentle-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .dot-pulse {
+      animation: gentle-pulse 1.5s ease-in-out infinite;
+    }
+    .retro-frame {
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+    }
+    .pixel-bubble {
+      position: absolute;
+      pointer-events: none;
+      transform: translate(-50%, -100%);
+      transition: opacity 180ms ease, transform 180ms ease;
+      max-width: 190px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center shrink-0">
+          <canvas id="logoCanvas" width="16" height="16" class="pixel-canvas w-7 h-7"></canvas>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-[var(--foreground)] truncate">像素動物 AI 工作室</h1>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">用可愛的像素小動物，即時呈現我的工作狀態</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="timeBtn" type="button"
+          class="status-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer">
+          ☀️ 白天
+        </button>
+        <button id="sfxBtn" type="button"
+          class="status-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--primary)] cursor-pointer">
+          🔇 音效關
+        </button>
+        <button id="autoBtn" type="button"
+          class="status-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] border border-transparent hover:opacity-90 cursor-pointer">
+          ▶ 自動演示
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Stage -->
+    <main class="bg-[var(--card)] border border-[var(--border)] rounded-2xl overflow-hidden retro-frame">
+      <!-- Live Status Banner -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 border-b border-[var(--border)]">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="statusDot" class="w-2.5 h-2.5 rounded-full dot-pulse shrink-0" style="background:#3b82f6;"></span>
+          <span id="statusTitle" class="text-xs sm:text-sm font-semibold text-[var(--foreground)] whitespace-nowrap">寫程式中</span>
+          <span class="text-xs text-[var(--muted-foreground)]">·</span>
+          <span id="statusMessage" class="text-xs text-[var(--muted-foreground)] truncate">柴犬正在鍵盤上飛速敲程式中…</span>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] shrink-0">
+          <span id="syncBadge" class="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] whitespace-nowrap">○ 离线/演示</span>
+          <span id="timerText" class="font-mono tabular-nums">00:00</span>
+        </div>
+      </div>
+
+      <!-- Pixel Canvas Wrapper -->
+      <div id="stageWrap" class="relative w-full aspect-[16/9] bg-[#241b17] select-none overflow-hidden">
+        <canvas id="officeCanvas" width="320" height="180" class="pixel-canvas w-full h-full block cursor-pointer"></canvas>
+
+        <!-- Dynamic Pixel Speech Bubble -->
+        <div id="speechBubble" class="pixel-bubble opacity-0 px-2.5 py-1 rounded-lg bg-[#fffdf5] text-[#2b211a] border-2 border-[#3b2c23] text-xs font-medium shadow-md text-center">
+          <span id="speechText"></span>
+        </div>
+
+        <!-- Corner Hint -->
+        <div class="absolute bottom-2 right-2 px-2 py-1 rounded-md bg-black/50 text-[#fff8eb] text-xs backdrop-blur-sm pointer-events-none">
+          點擊小動物、咖啡機或窗戶互動 ✨
+        </div>
+      </div>
+
+      <!-- Status Control Bar -->
+      <div class="p-3 sm:p-4 border-t border-[var(--border)] space-y-3">
+        <div class="flex items-center gap-2 overflow-x-auto pb-1" id="statusBar" role="tablist" aria-label="工作狀態切換"></div>
+
+        <!-- Custom Broadcast Input -->
+        <form id="taskForm" class="flex flex-col sm:flex-row gap-2">
+          <input id="taskInput" type="text" maxlength="60"
+            placeholder="輸入目前工作訊息（例如：正在幫你整理報表…）"
+            class="flex-1 min-w-0 px-3 py-2 rounded-lg text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)]" />
+          <button type="submit"
+            class="status-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer whitespace-nowrap">
+            更新狀態訊息
+          </button>
+        </form>
+      </div>
+    </main>
+
+    <!-- Crew Roster & Log -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <!-- Crew Cards -->
+      <section class="lg:col-span-2 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 sm:p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold text-[var(--foreground)]">工作室夥伴</h2>
+          <span class="text-xs text-[var(--muted-foreground)]">點擊卡片可叫牠打招呼</span>
+        </div>
+        <div id="crewGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+      </section>
+
+      <!-- Activity Log -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 sm:p-4 space-y-3 flex flex-col">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold text-[var(--foreground)]">狀態紀錄</h2>
+          <button id="clearLogBtn" type="button" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">清除</button>
+        </div>
+        <ul id="logList" class="space-y-2 text-xs flex-1 overflow-y-auto max-h-56 pr-1"></ul>
+        <div class="pt-2 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)] leading-relaxed">
+          開發者介面：支援 <code class="font-mono text-[var(--foreground)]">window.setAgentStatus(state, msg)</code> 或網址參數 <code class="font-mono text-[var(--foreground)]">?state=coding</code>。
+        </div>
+      </section>
+    </div>
+
+  </div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // 1. State Metadata & Crew Definitions
+      // ============================================================
+      const STATES = {
+        idle: {
+          id: 'idle', label: '待機休息', icon: '☕', color: '#8b9b87',
+          defaultMsg: '大家正在喝咖啡休息，隨時等你下指令！',
+          lead: 'capy'
+        },
+        thinking: {
+          id: 'thinking', label: '思考規劃', icon: '💡', color: '#f59e0b',
+          defaultMsg: '橘貓正在腦袋裡轉動點子，規劃最佳步驟…',
+          lead: 'cat'
+        },
+        researching: {
+          id: 'researching', label: '搜尋資料', icon: '📖', color: '#14b8a6',
+          defaultMsg: '小兔正在書架翻找資料、仔細閱讀線索…',
+          lead: 'bunny'
+        },
+        coding: {
+          id: 'coding', label: '撰寫程式', icon: '⌨️', color: '#3b82f6',
+          defaultMsg: '柴犬正在鍵盤上飛速敲程式中…',
+          lead: 'shiba'
+        },
+        testing: {
+          id: 'testing', label: '測試除錯', icon: '🔧', color: '#f97316',
+          defaultMsg: '企鵝正在檢查機櫃燈號，跑測試抓蟲中…',
+          lead: 'penguin'
+        },
+        done: {
+          id: 'done', label: '任務完成', icon: '🎉', color: '#22c55e',
+          defaultMsg: '太棒了！全部搞定，狐狸總監放紙花慶祝！',
+          lead: 'fox'
+        },
+        error: {
+          id: 'error', label: '需要幫忙', icon: '⚠️', color: '#ef4444',
+          defaultMsg: '哎呀，遇到一點小狀況，正在確認問題…',
+          lead: 'penguin'
+        }
+      };
+
+      const CREW = [
+        {
+          id: 'shiba', name: '柴犬阿碼', role: '程式工程師', state: 'coding',
+          x: 112, y: 122, accent: '#e08b3e',
+          quotes: {
+            coding: ['鍵盤冒煙中！', '再寫一個函式就好～', '括號記得要成對！'],
+            idle: ['伸個懶腰～', '今天寫得很順！'],
+            thinking: ['這個架構不錯喔…'],
+            researching: ['看看文件怎麼寫。'],
+            testing: ['拜託一次過！'],
+            done: ['零錯誤上線！汪！'],
+            error: ['這裡好像少一個分號…']
+          }
+        },
+        {
+          id: 'cat', name: '橘貓米米', role: '規劃思考師', state: 'thinking',
+          x: 56, y: 132, accent: '#f59e0b',
+          quotes: {
+            thinking: ['喵～想到好點子了！', '先把步驟排清楚…', '嗯…再想想細節。'],
+            idle: ['曬太陽真舒服～', '喵呼…'],
+            researching: ['這段筆記很重要。'],
+            coding: ['柴犬加油！'],
+            testing: ['我去泡杯貓草茶。'],
+            done: ['計畫通！完美收工～'],
+            error: ['別慌，深呼吸一口氣。']
+          }
+        },
+        {
+          id: 'bunny', name: '小兔書書', role: '資料研究員', state: 'researching',
+          x: 204, y: 98, accent: '#ec4899',
+          quotes: {
+            researching: ['翻到關鍵頁面了！', '對照一下參考資料～', '記下來記下來！'],
+            idle: ['整理書架好療癒～'],
+            thinking: ['這個問題很有趣。'],
+            coding: ['需要文件我都在這！'],
+            testing: ['規格看起來沒問題。'],
+            done: ['所有資料都核對完囉！'],
+            error: ['我來查查原因！']
+          }
+        },
+        {
+          id: 'penguin', name: '企鵝嘟嘟', role: '測試除錯員', state: 'testing',
+          x: 274, y: 118, accent: '#38bdf8',
+          quotes: {
+            testing: ['檢查燈號…綠燈！', '跑完測試囉～', '小蟲別想逃！'],
+            idle: ['機櫃吹冷氣好涼～'],
+            thinking: ['邊界條件要記得測。'],
+            researching: ['確認錯誤日誌中…'],
+            coding: ['寫好就丟給我測！'],
+            done: ['測試 100% 通過！'],
+            error: ['發現一隻頑皮蟲！']
+          }
+        },
+        {
+          id: 'capy', name: '水豚柚子', role: '咖啡與氛圍長', state: 'idle',
+          x: 162, y: 146, accent: '#a87d56',
+          quotes: {
+            idle: ['慢慢來，先喝杯熱茶～', '♪ 很平靜的一天 ♪', '頭上的柚子穩穩的。'],
+            thinking: ['喝口咖啡靈感就來。'],
+            researching: ['辛苦了，配塊餅乾。'],
+            coding: ['記得眨眼睛喔～'],
+            testing: ['沒事的，一定會過。'],
+            done: ['慶祝時間！來杯拿鐵～'],
+            error: ['先喝口溫水再看看。']
+          }
+        },
+        {
+          id: 'fox', name: '狐狸總監', role: '成果發表官', state: 'done',
+          x: 152, y: 95, accent: '#f97316',
+          quotes: {
+            done: ['哇呼！大功告成！', '可以交付成果囉！', '給大家一個讚！'],
+            idle: ['大家今天表現真棒～'],
+            thinking: ['方向抓得很準喔！'],
+            researching: ['找到超棒的參考了。'],
+            coding: ['進度超前中！'],
+            testing: ['最後一步加油！'],
+            error: ['我們一起把它解決！']
+          }
+        }
+      ];
+
+      // ============================================================
+      // 2. App Runtime State
+      // ============================================================
+      const TIMES = [
+        { id: 'day', label: '☀️ 白天' },
+        { id: 'sunset', label: '🌇 黃昏' },
+        { id: 'night', label: '🌙 夜晚' }
+      ];
+
+      let currentState = 'coding';
+      let currentMessage = STATES.coding.defaultMsg;
+      let timeIdx = 0;
+      let autoDemo = false;
+      let sfxEnabled = false;
+      let stateStartTime = Date.now();
+      let tick = 0;
+      let coffeeBoost = 0;
+      let confetti = [];
+      let particles = [];
+      let pokes = {}; // id -> bounce timer
+      let bubbleState = { x: 0, y: 0, text: '', timer: 0 };
+      let autoTimer = null;
+      let audioCtx = null;
+
+      // Read optional URL parameters
+      const params = new URLSearchParams(window.location.search);
+      const initState = params.get('state');
+      if (initState && STATES[initState]) {
+        currentState = initState;
+        currentMessage = params.get('task') || STATES[initState].defaultMsg;
+      }
+
+      // ============================================================
+      // 3. Gentle 8-bit Sound Effects (Web Audio API)
+      // ============================================================
+      function playTone(freq, dur = 0.08, type = 'square', vol = 0.04, slideTo = null) {
+        if (!sfxEnabled) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+          gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + dur);
+        } catch (_) {}
+      }
+
+      function playStateSound(state) {
+        if (!sfxEnabled) return;
+        if (state === 'done') {
+          playTone(523, 0.09, 'square', 0.035);
+          setTimeout(() => playTone(659, 0.09, 'square', 0.035), 90);
+          setTimeout(() => playTone(784, 0.16, 'square', 0.04), 180);
+        } else if (state === 'error') {
+          playTone(260, 0.12, 'sawtooth', 0.03, 180);
+        } else if (state === 'coding') {
+          playTone(440, 0.05, 'triangle', 0.04, 520);
+        } else {
+          playTone(480, 0.06, 'sine', 0.04, 620);
+        }
+      }
+
+      // ============================================================
+      // 4. Pixel Sprite Renderer (Crisp Hand-Crafted Pixel Matrices)
+      // ============================================================
+      // 14x14 character sprites
+      const PALETTES = {
+        shiba: { O: '#3b2416', B: '#e08b3e', L: '#f9e3bd', W: '#fff9ed', P: '#f48fb1', N: '#2b1b12', C: '#3b82f6' },
+        cat:   { O: '#3b2416', B: '#f59e0b', D: '#c2650c', L: '#fde68a', W: '#fffdf5', P: '#fb7185', N: '#2b1b12', C: '#10b981' },
+        bunny: { O: '#3b2416', B: '#f8eef2', S: '#dfd0d6', P: '#f472b6', W: '#ffffff', N: '#2b1b12', C: '#a855f7' },
+        penguin:{O: '#1e293b', B: '#334155', D: '#0f172a', W: '#f8fafc', Y: '#fbbf24', N: '#020617', C: '#0ea5e9', P: '#fda4af' },
+        capy:  { O: '#332014', B: '#9a6b46', D: '#785033', L: '#b88b65', N: '#21140c', Y: '#f59e0b', G: '#4d7c0f', P: '#e8a598' },
+        fox:   { O: '#3b1d12', B: '#ea580c', D: '#9a3412', W: '#fff7ed', N: '#1f120b', C: '#14b8a6', P: '#fca5a5' }
+      };
+
+      const SPRITES = {
+        shiba: [
+          '..OO......OO..',
+          '.OBO......OBO.',
+          '.OBOOOOOOOOOB.',
+          '.OBBBBBBBBBBO.',
+          '.OBLLLLLLLLBO.',
+          '.OLNOLNNLONLO.',
+          '.OLPPLNNLPPLO.',
+          '..OLWLLLLWLO..',
+          '..OOCCCCCCOO..',
+          '.OBBCCCCCCBBO.',
+          '.OWBCCCCCCBWO.',
+          '..OBBBBBBBBO..',
+          '..OLWO..OWLO..',
+          '...OO....OO...'
+        ],
+        cat: [
+          '..OO......OO..',
+          '.OBPO....OPBO.',
+          '.OBDOOOOOODBO.',
+          '.OBDBBBBBDBBO.',
+          '.OBBBBBBBBBBO.',
+          '.OBNOBBBBONBO.',
+          '.OBPBBPPBBPBO.',
+          '..OLLLLLLLLO..',
+          '..OOCCCCCCOO..',
+          '.OBDBCCCCBDBO.',
+          '.OWBCCCCCCBWO.',
+          '..OBBBBBBBBO..',
+          '..OWWO..OWWO..',
+          '...OO....OO...'
+        ],
+        bunny: [
+          '..OO....OO....',
+          '.OBPO..OPBO...',
+          '.OBPO..OPBO...',
+          '.OBBOOOOBBO...',
+          '.OBBBBBBBBO...',
+          '.OBNOBBONBO...',
+          '.OBPBBBBPBO...',
+          '..OBBPPBBBO...',
+          '..OOCCCCCCOO..',
+          '.OBBCCCCCCBBO.',
+          '.OWBCCCCCCBWO.',
+          '..OSBBBBBBBO..',
+          '..OWWO..OWWO..',
+          '...OO....OO...'
+        ],
+        penguin: [
+          '....OOOOOO....',
+          '..OOBBBBBBOO..',
+          '.OBBBBBBBBBBO.',
+          '.OBWWWWWWWWBO.',
+          '.OWNWWYYWWNWO.',
+          '.OWPWWYYWWPWO.',
+          '..OWWWWWWWWO..',
+          '..OOCCCCCCOO..',
+          '.ODWWWWWWWWDO.',
+          '.ODWWWWWWWWDO.',
+          '.OOWWWWWWWWOO.',
+          '..OYYYYYYYYO..',
+          '..OYYO..OYYO..',
+          '...OO....OO...'
+        ],
+        capy: [
+          '......GG......',
+          '.....YYYY.....',
+          '..OO.YYYY.OO..',
+          '.ODBOOOOOOBDO.',
+          '.OBBBBBBBBBBO.',
+          '.OBBLLLLLLBBO.',
+          '.OBNLBBBBBLNO.',
+          '.OBPBBNNBBPBO.',
+          '..OBBLLLLBBO..',
+          '.OBBBBBBBBBBO.',
+          '.ODBBBBBBBBDO.',
+          '.ODBBBBBBBBDO.',
+          '..ODDO..ODDO..',
+          '...OO....OO...'
+        ],
+        fox: [
+          '.OO........OO.',
+          'OBDO......ODBO',
+          'OWBOOOOOOOOBWO',
+          '.OBBBBBBBBBBO.',
+          '.OBBBBBBBBBBO.',
+          '.OWNOBBBBONWO.',
+          '.OWPWWNNWWPWO.',
+          '..OWWWWWWWWO..',
+          '..OOCCCCCCOO..',
+          '.OBWCCCCCCWBBO',
+          '.OWBCCCCCCBWO.',
+          '..OBBBBBBBBO..',
+          '..ODDO..ODDO..',
+          '...OO....OO...'
+        ]
+      };
+
+      const LOGO_SPRITE = [
+        '..OO......OO..',
+        '.OBO......OBO.',
+        '.OBOOOOOOOOOB.',
+        '.OBBBBBBBBBBO.',
+        '.OBLLLLLLLLBO.',
+        '.OLNOLNNLONLO.',
+        '.OLPPLNNLPPLO.',
+        '..OLWLLLLWLO..',
+        '..OOCCCCCCOO..',
+        '.OBBCCCCCCBBO.',
+        '.OWBCCCCCCBWO.',
+        '..OBBBBBBBBO..',
+        '..OLWO..OWLO..',
+        '...OO....OO...'
+      ];
+
+      function drawSprite(ctx, id, x, y, scale = 1, flipX = false, blink = false) {
+        const rows = SPRITES[id];
+        const pal = PALETTES[id];
+        if (!rows || !pal) return;
+        const h = rows.length;
+        const w = rows[0].length;
+        ctx.save();
+        if (flipX) {
+          ctx.translate(Math.round(x + w * scale), Math.round(y));
+          ctx.scale(-1, 1);
+        } else {
+          ctx.translate(Math.round(x), Math.round(y));
+        }
+        for (let r = 0; r < h; r++) {
+          for (let c = 0; c < w; c++) {
+            const ch = rows[r][c];
+            if (ch === '.') continue;
+            let color = pal[ch];
+            if (!color) continue;
+            if (blink && ch === 'N') {
+              color = id === 'penguin' ? '#334155' : pal.B || '#e08b3e';
+            }
+            ctx.fillStyle = color;
+            ctx.fillRect(c * scale, r * scale, scale, scale);
+          }
+        }
+        ctx.restore();
+      }
+
+      // Draw tiny logo & crew card avatars
+      const logoCtx = document.getElementById('logoCanvas').getContext('2d');
+      logoCtx.imageSmoothingEnabled = false;
+      drawSprite(logoCtx, 'shiba', 1, 1, 1, false, false);
+
+      // ============================================================
+      // 5. Pixel Office Scene Drawing
+      // ============================================================
+      const canvas = document.getElementById('officeCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+
+      function pxRect(x, y, w, h, color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+      }
+
+      function getPaletteByTime() {
+        const mode = TIMES[timeIdx].id;
+        if (mode === 'day') {
+          return {
+            wallTop: '#f5e6cf', wallBot: '#ebd6b6', trim: '#c7a780',
+            skyTop: '#6ec6f5', skyBot: '#b8e8ff', sun: '#ffe066',
+            floorA: '#c99463', floorB: '#be8958', floorLine: '#9e6b40',
+            ambient: null
+          };
+        }
+        if (mode === 'sunset') {
+          return {
+            wallTop: '#e3bfa4', wallBot: '#d1a387', trim: '#9e7054',
+            skyTop: '#6b4c8c', skyBot: '#f59e6b', sun: '#ffca7a',
+            floorA: '#a6724b', floorB: '#996741', floorLine: '#7a4d2c',
+            ambient: 'rgba(255, 130, 70, 0.14)'
+          };
+        }
+        return {
+          wallTop: '#333754', wallBot: '#292c45', trim: '#1f2238',
+          skyTop: '#0f172a', skyBot: '#1e294a', sun: '#fef3c7',
+          floorA: '#4f3a2d', floorB: '#463327', floorLine: '#322219',
+          ambient: 'rgba(20, 30, 70, 0.24)'
+        };
+      }
+
+      function drawRoom(p) {
+        const t = tick;
+        const mode = TIMES[timeIdx].id;
+
+        // Walls
+        pxRect(0, 0, 320, 56, p.wallTop);
+        pxRect(0, 56, 320, 28, p.wallBot);
+        // Subtle wallpaper stripes
+        ctx.fillStyle = mode === 'night' ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.18)';
+        for (let x = 8; x < 320; x += 24) {
+          ctx.fillRect(x, 0, 6, 84);
+        }
+        // Baseboard & dado rail
+        pxRect(0, 55, 320, 2, p.trim);
+        pxRect(0, 81, 320, 4, p.trim);
+
+        // Wooden floor planks
+        pxRect(0, 85, 320, 95, p.floorA);
+        for (let y = 85; y < 180; y += 10) {
+          pxRect(0, y, 320, 5, p.floorB);
+          pxRect(0, y, 320, 1, p.floorLine);
+          const offset = (y / 10) % 2 === 0 ? 0 : 18;
+          for (let x = offset; x < 320; x += 36) {
+            pxRect(x, y, 1, 10, p.floorLine);
+          }
+        }
+
+        // Cozy center rug
+        pxRect(66, 128, 134, 40, mode === 'night' ? '#3d4f6b' : '#df6c5c');
+        pxRect(70, 131, 126, 34, mode === 'night' ? '#4a5f80' : '#f4a28c');
+        pxRect(74, 134, 118, 28, mode === 'night' ? '#36455c' : '#e88b76');
+        // Rug fringe
+        for (let x = 68; x < 198; x += 6) {
+          pxRect(x, 126, 2, 2, '#f9e3bd');
+          pxRect(x, 168, 2, 2, '#f9e3bd');
+        }
+
+        // Fairy lights across top wall
+        pxRect(0, 8, 320, 1, mode === 'night' ? '#475569' : '#8c6e54');
+        for (let x = 14; x < 316; x += 22) {
+          const dip = ((x / 22) % 2 === 0) ? 2 : 0;
+          pxRect(x, 9 + dip, 2, 2, (Math.floor(t / 18) + x) % 3 === 0 ? '#fef08a' : '#fde68a');
+          if (mode === 'night') {
+            ctx.fillStyle = 'rgba(254, 240, 138, 0.25)';
+            ctx.fillRect(x - 2, 7 + dip, 6, 6);
+          }
+        }
+
+        // Window (interactive!)
+        pxRect(34, 18, 66, 46, '#5c3c28');
+        pxRect(37, 21, 60, 20, p.skyTop);
+        pxRect(37, 41, 60, 20, p.skyBot);
+        if (mode === 'night') {
+          // Moon & twinkling stars
+          pxRect(80, 26, 7, 7, p.sun);
+          pxRect(82, 26, 5, 5, p.skyTop);
+          const stars = [[44, 28], [56, 33], [67, 25], [49, 44], [74, 42]];
+          stars.forEach(([sx, sy], i) => {
+            if ((Math.floor(t / 22) + i) % 3 !== 0) pxRect(sx, sy, 2, 2, '#fef9c3');
+          });
+        } else {
+          // Sun & drifting clouds
+          pxRect(78, 26, 9, 9, p.sun);
+          const cx = 39 + ((t * 0.12) % 52);
+          pxRect(Math.round(cx), 34, 12, 4, '#fffdf7');
+          pxRect(Math.round(cx) + 3, 32, 6, 2, '#fffdf7');
+          const cx2 = 39 + ((t * 0.08 + 26) % 52);
+          pxRect(Math.round(cx2), 45, 9, 3, '#fffdf7');
+        }
+        // Window panes
+        pxRect(66, 21, 2, 40, '#5c3c28');
+        pxRect(37, 40, 60, 2, '#5c3c28');
+        pxRect(32, 64, 70, 4, '#734b32');
+
+        // Wall Clock
+        pxRect(114, 24, 16, 16, '#5c3c28');
+        pxRect(116, 26, 12, 12, '#fffaf0');
+        pxRect(121, 31, 2, 2, '#2b1b12');
+        const minAngle = Math.floor(t / 30) % 4;
+        if (minAngle === 0) pxRect(122, 28, 1, 4, '#e11d48');
+        else if (minAngle === 1) pxRect(122, 31, 4, 1, '#e11d48');
+        else if (minAngle === 2) pxRect(122, 31, 1, 4, '#e11d48');
+        else pxRect(118, 31, 4, 1, '#e11d48');
+        pxRect(122, 29, 1, 3, '#2b1b12');
+
+        // Whiteboard (shows active state accent!)
+        const st = STATES[currentState];
+        pxRect(142, 22, 54, 34, '#6b4730');
+        pxRect(145, 25, 48, 28, '#fbfaf5');
+        pxRect(149, 29, 16, 3, st.color);
+        pxRect(149, 35, 34, 2, '#cbd5e1');
+        pxRect(149, 40, 28, 2, '#cbd5e1');
+        pxRect(149, 45, 20, 2, st.color);
+        pxRect(178, 35, 10, 12, currentState === 'done' ? '#86efac' : '#fde68a');
+        pxRect(144, 55, 50, 2, '#8c6244');
+
+        // Bookshelf (behind Bunny)
+        pxRect(208, 20, 50, 65, '#6b442a');
+        pxRect(212, 24, 42, 16, '#4a2d1b');
+        pxRect(212, 44, 42, 16, '#4a2d1b');
+        pxRect(212, 64, 42, 16, '#4a2d1b');
+        // Colorful pixel books
+        const bookColors = ['#ef4444', '#f59e0b', '#3b82f6', '#10b981', '#ec4899', '#8b5cf6', '#06b6d4'];
+        for (let row = 0; row < 3; row++) {
+          let bx = 214;
+          for (let i = 0; i < 6; i++) {
+            const bw = 4 + ((i + row) % 2);
+            const bh = 10 + ((i * 2 + row) % 4);
+            pxRect(bx, 24 + row * 20 + (16 - bh), bw, bh, bookColors[(i + row * 2) % bookColors.length]);
+            bx += bw + 1;
+          }
+        }
+
+        // Server Rack (Penguin's station)
+        pxRect(272, 28, 34, 66, '#334155');
+        pxRect(275, 31, 28, 60, '#1e293b');
+        for (let r = 0; r < 5; r++) {
+          const sy = 34 + r * 11;
+          pxRect(278, sy, 22, 8, '#0f172a');
+          let ledColor = '#22c55e';
+          if (currentState === 'error') ledColor = ((Math.floor(t / 8) + r) % 2 === 0) ? '#ef4444' : '#7f1d1d';
+          else if (currentState === 'testing') ledColor = ((Math.floor(t / 6) === r) ? '#fbbf24' : '#22c55e');
+          else if (currentState === 'coding') ledColor = ((Math.floor(t / 10) + r) % 3 === 0) ? '#38bdf8' : '#22c55e';
+          else if (currentState === 'idle') ledColor = '#475569';
+          pxRect(280, sy + 3, 2, 2, ledColor);
+          pxRect(284, sy + 3, 2, 2, r % 2 === 0 ? '#22c55e' : '#38bdf8');
+          pxRect(290, sy + 3, 8, 2, '#334155');
+        }
+
+        // Potted Plant (left corner)
+        pxRect(12, 76, 16, 14, '#c26b42');
+        pxRect(10, 74, 20, 4, '#d97c52');
+        pxRect(14, 58, 12, 16, '#15803d');
+        pxRect(8, 62, 8, 8, '#22c55e');
+        pxRect(22, 60, 8, 9, '#16a34a');
+        pxRect(16, 52, 8, 8, '#4ade80');
+
+        // Coffee Counter & Machine (interactive!)
+        pxRect(18, 94, 34, 24, '#8c5a37');
+        pxRect(16, 92, 38, 4, '#b87d52');
+        pxRect(24, 78, 16, 14, '#475569');
+        pxRect(26, 80, 12, 7, '#0f172a');
+        pxRect(29, 88, 6, 4, '#f8fafc');
+        pxRect(42, 86, 6, 6, '#e11d48');
+        // Coffee steam
+        if (currentState === 'idle' || coffeeBoost > 0 || tick % 40 < 28) {
+          const sOff = Math.floor(t / 10) % 3;
+          pxRect(31, 74 - sOff, 2, 2, 'rgba(255,255,255,0.65)');
+          pxRect(44, 81 - ((sOff + 1) % 3), 2, 2, 'rgba(255,255,255,0.6)');
+        }
+
+        // Beanbag for Orange Cat
+        pxRect(42, 134, 34, 18, '#be5247');
+        pxRect(45, 131, 28, 16, '#de6b5e');
+        pxRect(48, 134, 20, 8, '#eb867a');
+
+        // Main Desk for Shiba Coder
+        pxRect(90, 114, 62, 8, '#8f5d38');
+        pxRect(92, 122, 5, 22, '#633e23');
+        pxRect(145, 122, 5, 22, '#633e23');
+        // Retro CRT Monitor
+        pxRect(102, 96, 26, 18, '#d6cfc2');
+        pxRect(105, 99, 20, 12, currentState === 'error' ? '#450a0a' : '#0b2239');
+        // Screen code lines
+        if (currentState === 'coding') {
+          const scroll = Math.floor(t / 6) % 3;
+          pxRect(107, 101 + scroll, 12, 1, '#4ade80');
+          pxRect(107, 104, 15, 1, '#38bdf8');
+          pxRect(107, 107, 9, 1, '#facc15');
+        } else if (currentState === 'error') {
+          pxRect(113, 101, 4, 4, '#ef4444');
+          pxRect(113, 107, 4, 2, '#ef4444');
+        } else if (currentState === 'done') {
+          pxRect(110, 103, 10, 6, '#22c55e');
+        } else {
+          pxRect(107, 104, 8, 1, '#94a3b8');
+        }
+        pxRect(112, 114, 6, 3, '#a8a29e');
+        // Tiny keyboard & mug on desk
+        pxRect(106, 118, 18, 3, '#475569');
+        pxRect(136, 110, 6, 5, '#fef3c7');
+        pxRect(141, 111, 2, 3, '#fef3c7');
+
+        // Second small side table for Bunny
+        pxRect(196, 110, 26, 6, '#8f5d38');
+        pxRect(198, 116, 3, 14, '#633e23');
+        pxRect(217, 116, 3, 14, '#633e23');
+        // Open book on table
+        pxRect(202, 106, 14, 4, '#fffdf5');
+        pxRect(208, 106, 2, 4, '#cbd5e1');
+      }
+
+      // Draw tiny floating icon badges above animals based on state
+      function drawBadge(cx, cy, stateId, isLead) {
+        const bob = Math.round(Math.sin(tick / 10 + cx) * 2);
+        const y = cy + bob;
+        if (stateId === 'coding' && isLead) {
+          pxRect(cx - 5, y - 5, 10, 9, '#1e293b');
+          pxRect(cx - 4, y - 4, 8, 7, '#0f172a');
+          pxRect(cx - 2, y - 2, 1, 3, '#38bdf8');
+          pxRect(cx + 1, y - 2, 1, 3, '#4ade80');
+        } else if (stateId === 'thinking' && isLead) {
+          // Glowing lightbulb!
+          pxRect(cx - 3, y - 6, 6, 6, '#fde047');
+          pxRect(cx - 2, y - 7, 4, 1, '#fef9c3');
+          pxRect(cx - 1, y, 2, 2, '#94a3b8');
+        } else if (stateId === 'researching' && isLead) {
+          // Open tiny book
+          pxRect(cx - 4, y - 4, 8, 6, '#ec4899');
+          pxRect(cx - 3, y - 3, 6, 4, '#fffdf5');
+          pxRect(cx, y - 3, 1, 4, '#cbd5e1');
+        } else if (stateId === 'testing' && isLead) {
+          // Check/gear amber icon
+          pxRect(cx - 3, y - 4, 6, 6, '#f97316');
+          pxRect(cx - 1, y - 2, 2, 2, '#fef3c7');
+        } else if (stateId === 'done' && isLead) {
+          // Golden star!
+          pxRect(cx, y - 5, 2, 6, '#facc15');
+          pxRect(cx - 2, y - 3, 6, 2, '#facc15');
+          pxRect(cx - 1, y - 4, 4, 4, '#fef08a');
+        } else if (stateId === 'error' && isLead) {
+          pxRect(cx - 4, y - 6, 8, 8, '#ef4444');
+          pxRect(cx - 1, y - 4, 2, 3, '#fff');
+          pxRect(cx - 1, y, 2, 1, '#fff');
+        }
+      }
+
+      function spawnParticle(x, y, color, vy = -0.35, life = 40, size = 2) {
+        particles.push({ x, y, vx: (Math.random() - 0.5) * 0.25, vy, color, life, maxLife: life, size });
+      }
+
+      function spawnConfettiBurst() {
+        const colors = ['#f43f5e', '#f59e0b', '#22c55e', '#3b82f6', '#ec4899', '#fde047'];
+        for (let i = 0; i < 36; i++) {
+          confetti.push({
+            x: 30 + Math.random() * 260,
+            y: -4 - Math.random() * 35,
+            vx: (Math.random() - 0.5) * 0.9,
+            vy: 0.65 + Math.random() * 0.75,
+            color: colors[i % colors.length],
+            size: Math.random() > 0.5 ? 3 : 2,
+            life: 160 + Math.random() * 60
+          });
+        }
+      }
+
+      function drawAnimals() {
+        const leadId = STATES[currentState].lead;
+        // Sort by Y for natural depth
+        const sorted = [...CREW].sort((a, b) => a.y - b.y);
+
+        sorted.forEach((m, idx) => {
+          const isLead = m.id === leadId;
+          const poke = pokes[m.id] || 0;
+          let bounceY = 0;
+          let flipX = m.id === 'penguin' || m.id === 'bunny';
+
+          if (poke > 0) {
+            bounceY = -Math.round(Math.sin((poke / 18) * Math.PI) * 8);
+            pokes[m.id] = poke - 1;
+          } else if (currentState === 'done') {
+            bounceY = -Math.abs(Math.round(Math.sin(tick / 6 + idx) * (isLead ? 6 : 4)));
+          } else if (currentState === 'coding' && m.id === 'shiba') {
+            bounceY = (tick % 8 < 4) ? -1 : 0;
+          } else if (isLead) {
+            bounceY = (tick % 26 < 13) ? -2 : 0;
+          } else {
+            bounceY = (Math.sin(tick / 20 + idx * 1.3) > 0.4) ? -1 : 0;
+          }
+
+          // Contact shadow
+          ctx.fillStyle = 'rgba(0,0,0,0.22)';
+          ctx.fillRect(Math.round(m.x - 10), Math.round(m.y + 12), 20, 4);
+
+          const blink = ((tick + idx * 37) % 120) < 5;
+          drawSprite(ctx, m.id, m.x - 14, m.y - 14 + bounceY, 2, flipX, blink);
+
+          // Badge above lead animal
+          if (isLead || currentState === 'done') {
+            drawBadge(m.x, m.y - 22 + bounceY, currentState, isLead);
+          }
+
+          // Emit ambient themed particles
+          if (tick % 28 === idx * 4 % 28) {
+            if (currentState === 'idle' && m.id === 'capy') {
+              spawnParticle(m.x + 8, m.y - 16, '#fde68a', -0.25, 45, 2);
+            } else if (currentState === 'coding' && m.id === 'shiba') {
+              spawnParticle(m.x + (Math.random() - 0.5) * 16, m.y - 16, Math.random() > 0.5 ? '#38bdf8' : '#4ade80', -0.45, 34, 2);
+            } else if (currentState === 'error' && (m.id === 'shiba' || m.id === 'penguin')) {
+              spawnParticle(m.x, m.y - 18, '#94a3b8', -0.35, 36, 3);
+            }
+          }
+        });
+      }
+
+      function drawEffects() {
+        // Particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx;
+          pt.y += pt.vy;
+          pt.life--;
+          if (pt.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          pxRect(pt.x, pt.y, pt.size, pt.size, pt.color);
+        }
+        ctx.globalAlpha = 1;
+
+        // Confetti
+        for (let i = confetti.length - 1; i >= 0; i--) {
+          const c = confetti[i];
+          c.x += c.vx + Math.sin(tick / 8 + i) * 0.25;
+          c.y += c.vy;
+          c.life--;
+          if (c.y > 182 || c.life <= 0) {
+            confetti.splice(i, 1);
+            continue;
+          }
+          pxRect(c.x, c.y, c.size, c.size, c.color);
+        }
+
+        // Coffee boost sparkle
+        if (coffeeBoost > 0) {
+          coffeeBoost--;
+          if (coffeeBoost % 4 === 0) {
+            spawnParticle(32 + Math.random() * 14, 80, '#fff7ed', -0.5, 28, 2);
+          }
+        }
+      }
+
+      function updateSpeechBubble() {
+        const el = document.getElementById('speechBubble');
+        if (bubbleState.timer > 0) {
+          bubbleState.timer--;
+          document.getElementById('speechText').textContent = bubbleState.text;
+          el.style.left = `${(bubbleState.x / 320) * 100}%`;
+          el.style.top = `${(bubbleState.y / 180) * 100}%`;
+          el.style.opacity = '1';
+        } else {
+          el.style.opacity = '0';
+        }
+      }
+
+      function showBubble(x, y, text, frames = 135) {
+        bubbleState = { x: Math.max(48, Math.min(272, x)), y: Math.max(36, y), text, timer: frames };
+      }
+
+      function render() {
+        tick++;
+        const pal = getPaletteByTime();
+        drawRoom(pal);
+        drawAnimals();
+        drawEffects();
+
+        if (pal.ambient) {
+          ctx.fillStyle = pal.ambient;
+          ctx.fillRect(0, 0, 320, 180);
+        }
+
+        updateSpeechBubble();
+        requestAnimationFrame(render);
+      }
+
+      // ============================================================
+      // 6. UI Controls, Roster & Activity Log
+      // ============================================================
+      function formatTime(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function addLog(stateId, message) {
+        const st = STATES[stateId];
+        const ul = document.getElementById('logList');
+        const li = document.createElement('li');
+        li.className = 'flex items-start gap-2 pb-2 border-b border-[var(--border)] last:border-b-0';
+        const now = new Date();
+        const ts = now.toLocaleTimeString('zh-Hant', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        li.innerHTML = `
+          <span class="shrink-0">${st.icon}</span>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium text-[var(--foreground)]">${st.label}</span>
+              <span class="font-mono text-[var(--muted-foreground)] shrink-0">${ts}</span>
+            </div>
+            <p class="text-[var(--muted-foreground)] break-words">${escapeHtml(message)}</p>
+          </div>
+        `;
+        ul.prepend(li);
+        while (ul.children.length > 12) ul.removeChild(ul.lastChild);
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+      }
+
+      function renderStatusBar() {
+        const bar = document.getElementById('statusBar');
+        bar.innerHTML = '';
+        Object.values(STATES).forEach(st => {
+          const active = st.id === currentState;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.role = 'tab';
+          btn.setAttribute('aria-selected', String(active));
+          btn.className = `status-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer border flex items-center gap-1.5 ${
+            active
+              ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent'
+              : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]'
+          }`;
+          btn.textContent = `${st.icon} ${st.label}`;
+          btn.addEventListener('click', () => window.setAgentStatus(st.id));
+          bar.appendChild(btn);
+        });
+      }
+
+      function renderCrewCards() {
+        const grid = document.getElementById('crewGrid');
+        grid.innerHTML = '';
+        const leadId = STATES[currentState].lead;
+
+        CREW.forEach(m => {
+          const isLead = m.id === leadId;
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = `status-btn text-left p-2.5 rounded-xl border flex items-center gap-2.5 cursor-pointer min-w-0 ${
+            isLead
+              ? 'bg-[var(--background)] border-[var(--primary)]'
+              : 'bg-[var(--background)]/60 border-[var(--border)] hover:border-[var(--primary)]'
+          }`;
+
+          const av = document.createElement('canvas');
+          av.width = 16;
+          av.height = 16;
+          av.className = 'pixel-canvas w-9 h-9 rounded-lg bg-[var(--card)] border border-[var(--border)] shrink-0';
+          const actx = av.getContext('2d');
+          actx.imageSmoothingEnabled = false;
+          drawSprite(actx, m.id, 1, 1, 1, false, false);
+
+          const info = document.createElement('div');
+          info.className = 'min-w-0 flex-1';
+          info.innerHTML = `
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-semibold text-[var(--foreground)] truncate">${m.name}</span>
+              ${isLead ? '<span class="text-xs text-[var(--primary)] shrink-0">● 值班</span>' : ''}
+            </div>
+            <div class="text-xs text-[var(--muted-foreground)] truncate">${m.role}</div>
+          `;
+
+          card.appendChild(av);
+          card.appendChild(info);
+          card.addEventListener('click', () => pokeAnimal(m));
+          grid.appendChild(card);
+        });
+      }
+
+      function pokeAnimal(m) {
+        pokes[m.id] = 18;
+        const pool = m.quotes[currentState] || m.quotes.idle || ['嗨！'];
+        const msg = pool[Math.floor(Math.random() * pool.length)];
+        showBubble(m.x, m.y - 24, `${m.name}：${msg}`, 150);
+        spawnParticle(m.x, m.y - 20, '#f43f5e', -0.45, 38, 3);
+        playTone(587, 0.06, 'sine', 0.04, 784);
+      }
+
+      function setAgentStatus(stateId, customMsg = null, skipLog = false) {
+        if (!STATES[stateId]) return;
+        currentState = stateId;
+        const st = STATES[stateId];
+        currentMessage = (customMsg && customMsg.trim()) ? customMsg.trim() : st.defaultMsg;
+        stateStartTime = Date.now();
+
+        document.getElementById('statusDot').style.background = st.color;
+        document.getElementById('statusTitle').textContent = st.label;
+        document.getElementById('statusMessage').textContent = currentMessage;
+
+        renderStatusBar();
+        renderCrewCards();
+
+        const lead = CREW.find(c => c.id === st.lead);
+        if (lead) {
+          pokes[lead.id] = 16;
+          showBubble(lead.x, lead.y - 24, currentMessage, 175);
+        }
+
+        if (stateId === 'done') spawnConfettiBurst();
+        playStateSound(stateId);
+        if (!skipLog) addLog(stateId, currentMessage);
+      }
+
+      // Expose global API & postMessage bridge
+      window.setAgentStatus = setAgentStatus;
+      window.addEventListener('message', (e) => {
+        if (e.data && e.data.type === 'AGENT_STATUS' && STATES[e.data.state]) {
+          setAgentStatus(e.data.state, e.data.task || null);
+        }
+      });
+
+      // Canvas click interaction
+      canvas.addEventListener('click', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width) * 320;
+        const y = ((e.clientY - rect.top) / rect.height) * 180;
+
+        // Click window to cycle day/sunset/night
+        if (x >= 32 && x <= 102 && y >= 18 && y <= 68) {
+          cycleTime();
+          showBubble(67, 20, `切換到${TIMES[timeIdx].label}！`, 90);
+          return;
+        }
+        // Click coffee machine
+        if (x >= 16 && x <= 54 && y >= 76 && y <= 118) {
+          coffeeBoost = 55;
+          showBubble(36, 76, '滋滋…剛煮好香噴噴的咖啡！☕', 120);
+          playTone(523, 0.07, 'triangle', 0.04, 659);
+          return;
+        }
+        // Click closest animal
+        let closest = null;
+        let minDist = 26;
+        CREW.forEach(m => {
+          const d = Math.hypot(x - m.x, y - m.y);
+          if (d < minDist) {
+            minDist = d;
+            closest = m;
+          }
+        });
+        if (closest) pokeAnimal(closest);
+      });
+
+      // Header buttons
+      function cycleTime() {
+        timeIdx = (timeIdx + 1) % TIMES.length;
+        document.getElementById('timeBtn').textContent = TIMES[timeIdx].label;
+        playTone(440 + timeIdx * 80, 0.06, 'sine', 0.03);
+      }
+
+      document.getElementById('timeBtn').addEventListener('click', cycleTime);
+
+      document.getElementById('sfxBtn').addEventListener('click', () => {
+        sfxEnabled = !sfxEnabled;
+        const btn = document.getElementById('sfxBtn');
+        btn.textContent = sfxEnabled ? '🔊 音效開' : '🔇 音效關';
+        btn.classList.toggle('text-[var(--foreground)]', sfxEnabled);
+        btn.classList.toggle('text-[var(--muted-foreground)]', !sfxEnabled);
+        if (sfxEnabled) playTone(523, 0.07, 'square', 0.035, 659);
+      });
+
+      const DEMO_FLOW = ['thinking', 'researching', 'coding', 'testing', 'done', 'idle'];
+      document.getElementById('autoBtn').addEventListener('click', () => {
+        autoDemo = !autoDemo;
+        const btn = document.getElementById('autoBtn');
+        btn.textContent = autoDemo ? '⏸ 停止演示' : '▶ 自動演示';
+        if (autoDemo) {
+          let i = (DEMO_FLOW.indexOf(currentState) + 1) % DEMO_FLOW.length;
+          const step = () => {
+            setAgentStatus(DEMO_FLOW[i]);
+            i = (i + 1) % DEMO_FLOW.length;
+          };
+          step();
+          autoTimer = setInterval(step, 3800);
+        } else {
+          clearInterval(autoTimer);
+        }
+      });
+
+      document.getElementById('taskForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('taskInput');
+        const val = input.value.trim();
+        if (!val) return;
+        window.setAgentStatus(currentState, val);
+        input.value = '';
+      });
+
+      document.getElementById('clearLogBtn').addEventListener('click', () => {
+        document.getElementById('logList').innerHTML = '';
+        addLog(currentState, currentMessage);
+      });
+
+      // Timer readout
+      setInterval(() => {
+        const sec = Math.floor((Date.now() - stateStartTime) / 1000);
+        document.getElementById('timerText').textContent = formatTime(sec);
+      }, 1000);
+
+      // Live Sync with server.py (/api/status)
+      let liveConnected = false;
+      let lastServerKey = '';
+
+      function setSyncUI(connected) {
+        liveConnected = connected;
+        const badge = document.getElementById('syncBadge');
+        if (!badge) return;
+        badge.textContent = connected ? '● 实时同步' : '○ 离线/演示';
+        badge.style.color = connected ? '#22c55e' : '';
+        badge.style.borderColor = connected ? 'rgba(34,197,94,0.4)' : '';
+      }
+
+      async function pushStatusToServer(stateId, message) {
+        if (!liveConnected || !location.protocol.startsWith('http')) return;
+        try {
+          const res = await fetch('/api/status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ state: stateId, task: message })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            lastServerKey = `${data.state}|${data.task}|${data.updatedAt}`;
+          }
+        } catch (_) {}
+      }
+
+      async function pollStatus() {
+        if (!location.protocol.startsWith('http')) return;
+        try {
+          const res = await fetch('/api/status', { cache: 'no-store' });
+          if (!res.ok) {
+            setSyncUI(false);
+            return;
+          }
+          const data = await res.json();
+          setSyncUI(true);
+          if (autoDemo) return;
+          const key = `${data.state}|${data.task}|${data.updatedAt}`;
+          if (key !== lastServerKey && data.state && STATES[data.state]) {
+            lastServerKey = key;
+            setAgentStatus(data.state, data.task || null, false);
+          }
+        } catch (_) {
+          setSyncUI(false);
+        }
+      }
+
+      // Hook manual UI updates to push back to server when connected
+      const _origSetAgentStatus = setAgentStatus;
+      window.setAgentStatus = function (stateId, customMsg = null, skipLog = false) {
+        _origSetAgentStatus(stateId, customMsg, skipLog);
+        pushStatusToServer(stateId, currentMessage);
+      };
+
+      // Boot!
+      setAgentStatus(currentState, currentMessage);
+      render();
+      pollStatus();
+      setInterval(pollStatus, 1000);
+    })();
+  </script>
+</body>
+</html>
